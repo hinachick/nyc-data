@@ -1,0 +1,163 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.wrap { padding: 1rem 0; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; }
+.filter-btn {
+  font-size: 12px; padding: 4px 12px; border-radius: 20px;
+  border: 0.5px solid var(--color-border-secondary);
+  background: var(--color-background-primary);
+  color: var(--color-text-secondary); cursor: pointer;
+  transition: all 0.15s;
+}
+.filter-btn.active {
+  background: var(--color-background-tertiary);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-primary);
+  font-weight: 500;
+}
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+thead th {
+  text-align: left; padding: 8px 10px;
+  border-bottom: 0.5px solid var(--color-border-secondary);
+  color: var(--color-text-secondary); font-weight: 500;
+  background: var(--color-background-secondary);
+  position: sticky; top: 0;
+}
+tbody tr { border-bottom: 0.5px solid var(--color-border-tertiary); }
+tbody tr:hover { background: var(--color-background-secondary); }
+td { padding: 8px 10px; color: var(--color-text-primary); vertical-align: top; }
+.badge {
+  display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px;
+  font-weight: 500; white-space: nowrap;
+}
+.badge-rt  { background: #FAECE7; color: #993C1D; }
+.badge-h   { background: #E1F5EE; color: #0F6E56; }
+.badge-d   { background: #E6F1FB; color: #185FA5; }
+.badge-w   { background: #FAEEDA; color: #854F0B; }
+.badge-m   { background: #EEEDFE; color: #534AB7; }
+.badge-q   { background: #FBEAF0; color: #993356; }
+.badge-y   { background: #EAF3DE; color: #3B6D11; }
+.badge-s   { background: #F1EFE8; color: #5F5E5A; }
+.cat { font-size: 11px; color: var(--color-text-secondary); }
+th:nth-child(1) { width: 20%; }
+th:nth-child(2) { width: 22%; }
+th:nth-child(3) { width: 9%; }
+th:nth-child(4) { width: 18%; }
+th:nth-child(5) { width: 31%; }
+.search-input {
+  width: 100%; padding: 6px 10px; margin-bottom: 12px;
+  border: 0.5px solid var(--color-border-secondary);
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-primary);
+  color: var(--color-text-primary); font-size: 13px;
+}
+.count { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 8px; }
+</style>
+<div class="wrap">
+<input class="search-input" id="search" placeholder="データセット名・カテゴリで検索..." oninput="render()">
+<div class="filters" id="filters"></div>
+<div class="count" id="count"></div>
+<div class="tbl-wrap">
+<table>
+<thead>
+<tr>
+  <th>カテゴリ</th>
+  <th>主要データセット名</th>
+  <th>更新頻度</th>
+  <th>データ期間</th>
+  <th>内容・概要</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+</div>
+<script>
+const DATA = [
+  {cat:"公安・犯罪", name:"NYPD Complaint Data (Historic)", freq:"y", period:"2006年〜現在", desc:"NYPDに報告された犯罪・苦情の全記録。犯罪種別・場所・日時・被害者属性など"},
+  {cat:"公安・犯罪", name:"NYPD Complaint Data (Current YTD)", freq:"d", period:"当年1月〜現在", desc:"当年の犯罪苦情データ。毎日更新される最新版"},
+  {cat:"公安・犯罪", name:"NYPD Arrest Data (Year to Date)", freq:"q", period:"当年1月〜現在", desc:"市内全逮捕記録。罪種・逮捕場所・被逮捕者属性を含む"},
+  {cat:"公安・犯罪", name:"NYPD Shooting Incident Data", freq:"s", period:"2006年〜現在", desc:"銃撃事件の詳細記録。場所・時刻・被害者・容疑者情報"},
+  {cat:"公安・犯罪", name:"NYPD Motor Vehicle Collisions", freq:"d", period:"2012年〜現在", desc:"市内全交通事故データ。場所・死傷者数・事故原因"},
+  {cat:"市民サービス", name:"311 Service Requests (2020〜現在)", freq:"d", period:"2020年〜現在", desc:"市民からの非緊急苦情・要請。騒音・衛生・道路不備など4000万件超"},
+  {cat:"市民サービス", name:"311 Service Requests (2010〜2019)", freq:"s", period:"2010〜2019年", desc:"2010〜2019年の311サービスリクエスト履歴アーカイブ"},
+  {cat:"交通・タクシー", name:"Yellow Taxi Trip Records", freq:"m", period:"2009年〜現在", desc:"イエローキャブの全乗車記録。乗降場所・料金・乗客数・支払方法"},
+  {cat:"交通・タクシー", name:"Green Taxi Trip Records", freq:"m", period:"2013年〜現在", desc:"グリーンキャブ（外区・上マンハッタン限定）の乗車記録"},
+  {cat:"交通・タクシー", name:"For-Hire Vehicle (FHV) Trip Records", freq:"m", period:"2015年〜現在", desc:"Uber・Lyft等ライドシェアの乗車記録。配車基地・乗降地点"},
+  {cat:"交通・タクシー", name:"High Volume FHV Trip Records", freq:"m", period:"2019年〜現在", desc:"大手ライドシェア（Uber・Lyft）の詳細乗車記録"},
+  {cat:"交通・タクシー", name:"Citi Bike Trip Data", freq:"m", period:"2013年〜現在", desc:"市内シェアサイクルの全乗車記録。出発・到着ステーション・時間・会員種別"},
+  {cat:"交通・タクシー", name:"Subway Hourly Ridership", freq:"h", period:"2022年2月〜現在", desc:"地下鉄各駅の1時間ごと乗降客数。路線・駅名・乗降別"},
+  {cat:"交通・タクシー", name:"Bus Breakdown and Delays", freq:"d", period:"2015年〜現在", desc:"スクールバスの運行遅延・故障情報。路線・原因・遅延時間"},
+  {cat:"交通・タクシー", name:"DOT Parking Violations Issued", freq:"d", period:"2013年〜現在", desc:"駐車違反切符の全発行記録。場所・違反種別・車種・罰金額"},
+  {cat:"健康・衛生", name:"DOHMH Restaurant Inspection Results", freq:"d", period:"2012年〜現在", desc:"市内3万件超の飲食店衛生検査結果。違反内容・スコア・グレード"},
+  {cat:"健康・衛生", name:"HIV/AIDS Diagnoses by Borough", freq:"y", period:"2010年〜現在", desc:"区別・性別・年齢別のHIV/AIDS新規診断数の年次統計"},
+  {cat:"健康・衛生", name:"Community Health Survey", freq:"y", period:"2002年〜現在", desc:"区民の健康行動・疾病・医療アクセスに関する年次調査"},
+  {cat:"健康・衛生", name:"Lead Poisoning in Children Under 6", freq:"y", period:"2005年〜現在", desc:"6歳未満児の鉛中毒検査・発症率の区別・年次データ"},
+  {cat:"健康・衛生", name:"Rat Sightings (311 Data)", freq:"d", period:"2010年〜現在", desc:"ネズミ目撃・苦情の地図データ。住所・日時・対応状況"},
+  {cat:"住宅・建設", name:"HPD Building Complaints", freq:"d", period:"2014年〜現在", desc:"住宅保全局への建物苦情。危険箇所・違反内容・対応状況"},
+  {cat:"住宅・建設", name:"DOB Permit Issuance", freq:"d", period:"1990年〜現在", desc:"建設・改修許可証の発行記録。建物種別・工事内容・申請者"},
+  {cat:"住宅・建設", name:"PLUTO (Primary Land Use Tax Lot Output)", freq:"y", period:"〜現在", desc:"市内全土地・建物の詳細属性。用途・面積・容積率・資産評価額"},
+  {cat:"住宅・建設", name:"Evictions", freq:"d", period:"2017年〜現在", desc:"市内の立退き執行記録。住所・執行日・法的根拠"},
+  {cat:"住宅・建設", name:"DOB Violations", freq:"d", period:"〜現在", desc:"建築違反の記録。違反種別・建物情報・是正状況"},
+  {cat:"教育", name:"2013-18 Demographic Snapshot (School)", freq:"y", period:"2013〜2018年", desc:"各学校の人種・経済的背景・英語学習者の内訳年次データ"},
+  {cat:"教育", name:"DOE High School Directory", freq:"y", period:"〜現在", desc:"市内高校の所在地・入学要件・プログラム・連絡先"},
+  {cat:"教育", name:"SAT Results by School", freq:"y", period:"2010年〜現在", desc:"学校別SAT平均スコア・受験者数の年次データ"},
+  {cat:"教育", name:"Graduation Outcomes", freq:"y", period:"2001年〜現在", desc:"学校別・コホート別の卒業率・進学先の年次統計"},
+  {cat:"環境・公園", name:"NYC Street Tree Census (2015)", freq:"s", period:"2015年", desc:"市内68万本以上の街路樹データ。種類・状態・場所・直径"},
+  {cat:"環境・公園", name:"Air Quality (Annual Summary)", freq:"y", period:"2008年〜現在", desc:"区別の大気質（PM2.5・NO2・O3等）年次モニタリング結果"},
+  {cat:"環境・公園", name:"Park Inspection SAPO", freq:"q", period:"〜現在", desc:"公園施設の状態検査スコア。清潔度・安全性・施設整備状況"},
+  {cat:"環境・公園", name:"Recycling Diversion Rate", freq:"y", period:"2000年〜現在", desc:"区別・季節別のリサイクル率・廃棄物収集量の年次データ"},
+  {cat:"経済・ビジネス", name:"Legally Operating Businesses", freq:"d", period:"〜現在", desc:"市内の営業許可取得事業者一覧。業種・住所・許可番号・状態"},
+  {cat:"経済・ビジネス", name:"NYC Jobs (NYC.gov Postings)", freq:"d", period:"〜現在", desc:"市政府機関の求人情報。職種・給与・部署・応募方法"},
+  {cat:"経済・ビジネス", name:"Business Integrity Commission Licenses", freq:"m", period:"〜現在", desc:"廃棄物処理・市場業者などの特定業種ライセンス情報"},
+  {cat:"財政・行政", name:"City Budget", freq:"y", period:"2010年〜現在", desc:"市の年次予算。機関別・費目別の歳入歳出データ"},
+  {cat:"財政・行政", name:"Payroll Information", freq:"y", period:"2014年〜現在", desc:"市職員の職種・勤務時間・報酬・残業代の年次公開データ"},
+  {cat:"財政・行政", name:"Property Valuation and Assessment", freq:"y", period:"〜現在", desc:"全不動産の課税評価額。税クラス・評価額・免税情報"},
+  {cat:"地理・GIS", name:"NYC Borough Boundaries", freq:"s", period:"〜現在", desc:"5区の行政境界ポリゴン。GIS用シェープファイル"},
+  {cat:"地理・GIS", name:"NYC Neighborhood Tabulation Areas (NTA)", freq:"s", period:"〜現在", desc:"195の近隣地区境界データ。国勢調査・統計分析の基本単位"},
+  {cat:"地理・GIS", name:"Points of Interest", freq:"m", period:"〜現在", desc:"市各機関が定義する施設・名所のポイントデータ。名称・種別・座標"},
+  {cat:"地理・GIS", name:"LION Street Network", freq:"q", period:"〜現在", desc:"市内全道路の中心線ネットワーク。交差点・方向・街路名"},
+];
+
+const FREQ_LABELS = {
+  rt:"リアルタイム", h:"時次", d:"日次", w:"週次", m:"月次", q:"四半期", y:"年次", s:"随時"
+};
+const FREQ_BADGE = {
+  rt:"badge-rt", h:"badge-rt", d:"badge-d", w:"badge-w", m:"badge-m", q:"badge-q", y:"badge-y", s:"badge-s"
+};
+
+const CATS = ["すべて", ...new Set(DATA.map(d=>d.cat))];
+let activeCat = "すべて";
+
+const filtersEl = document.getElementById("filters");
+CATS.forEach(c => {
+  const b = document.createElement("button");
+  b.className = "filter-btn" + (c === activeCat ? " active" : "");
+  b.textContent = c;
+  b.onclick = () => { activeCat = c; document.querySelectorAll(".filter-btn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); render(); };
+  filtersEl.appendChild(b);
+});
+
+function render() {
+  const q = document.getElementById("search").value.toLowerCase();
+  const rows = DATA.filter(d => {
+    const matchCat = activeCat === "すべて" || d.cat === activeCat;
+    const matchQ = !q || d.name.toLowerCase().includes(q) || d.cat.toLowerCase().includes(q) || d.desc.toLowerCase().includes(q);
+    return matchCat && matchQ;
+  });
+  document.getElementById("count").textContent = rows.length + " 件表示中（全" + DATA.length + "件）";
+  document.getElementById("tbody").innerHTML = rows.map(d => `
+    <tr>
+      <td><span class="cat">${d.cat}</span></td>
+      <td style="font-weight:500;">${d.name}</td>
+      <td><span class="badge ${FREQ_BADGE[d.freq]}">${FREQ_LABELS[d.freq]}</span></td>
+      <td style="color:var(--color-text-secondary);font-size:12px;">${d.period}</td>
+      <td style="color:var(--color-text-secondary);font-size:12px;">${d.desc}</td>
+    </tr>
+  `).join("");
+}
+render();
+</script>
